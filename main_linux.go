@@ -39,7 +39,7 @@ func start() (int, error) {
 	}
 	mode := os.Args[2]
 	code, err := run(r, mode, os.Args[3], download)
-	if err == nil && code == 10 && (mode == "admin" || mode == "admin-root") {
+	if err == nil && code == 10 && mode == "admin-both" {
 		if cleanupErr := retire(r); cleanupErr != nil {
 			noticef("Admin saved. Installer cleanup incomplete (%q). Stop CS2 and remove the installer VDF and binaries manually. Preserve backups.\n", cleanupErr)
 		} else {

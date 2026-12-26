@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -97,12 +98,6 @@ func unique(d *json.Decoder) error {
 	return err
 }
 func grant(raw []byte, id string) ([]byte, error) {
-	return grantRole(raw, id, "@wcs/admin")
-}
-func grantRole(raw []byte, id, flagToAdd string) ([]byte, error) {
-	if flagToAdd != "@wcs/admin" && flagToAdd != "@css/root" {
-		return nil, fmt.Errorf("unknown admin role")
-	}
 	n, err := strconv.ParseUint(id, 10, 64)
 	if err != nil || len(id) != 17 || n <= 76561197960265728 || n > 76561202255233023 {
 		return nil, fmt.Errorf("use an individual SteamID64, e.g. from the Steam profile URL")
@@ -146,11 +141,15 @@ func grantRole(raw []byte, id, flagToAdd string) ([]byte, error) {
 			return nil, fmt.Errorf("review flags casing in admins.json")
 		}
 	}
-	for _, flag := range flags {
-		if flag == flagToAdd {
-			return raw, nil
+	old := len(flags)
+	for _, flag := range []string{"@wcs/admin", "@css/root"} {
+		if !slices.Contains(flags, flag) {
+			flags = append(flags, flag)
 		}
 	}
-	match["flags"], _ = json.Marshal(append(flags, flagToAdd))
+	if len(flags) == old {
+		return raw, nil
+	}
+	match["flags"], _ = json.Marshal(flags)
 	return json.MarshalIndent(users, "", "  ")
 }

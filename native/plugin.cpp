@@ -172,7 +172,7 @@ static bool readCandidate(int index, AdminCandidate& out) {
     return true;
 }
 
-CON_COMMAND_F(wcs_install_admin,"List authenticated players or grant a confirmed admin role",FCVAR_NONE) {
+CON_COMMAND_F(wcs_install_admin,"List authenticated players or grant WCS2 and CounterStrikeSharp root access",FCVAR_NONE) {
     if (context.GetPlayerSlot().Get()!=-1) return;
     if (args.ArgC()==1) {
         std::vector<AdminCandidate> players;
@@ -187,36 +187,44 @@ CON_COMMAND_F(wcs_install_admin,"List authenticated players or grant a confirmed
         if (players.empty()) next("No authenticated players. Join the server, then run wcs_install_admin again.");
         else {
             next("Choose a player within 2 minutes. Verify their SteamID64 before confirming.");
-            next("wcs_install_admin <number> wcs   - @wcs/admin (WCS2 administration)");
-            next("wcs_install_admin <number> root  - @css/root (full CounterStrikeSharp access, including WCS2)");
+            next("Preview: wcs_install_admin <number>");
         }
-        next("Offline WCS2 admin: wcs_install_admin <SteamID64> CONFIRM (removes installer after success)");
+        next("Offline preview: wcs_install_admin <SteamID64>");
+        next("WARNING: This grants BOTH @wcs/admin and @css/root (full CounterStrikeSharp access).");
         return;
     }
-    if (args.ArgC()==3 && strlen(args[1])==17 && !strcmp(args[2],"CONFIRM")) {
-        launch("admin",args[1]);
-        return;
-    }
-    bool confirm = args.ArgC()==4 && !strcmp(args[3],"CONFIRM");
-    if (args.ArgC()!=3 && !confirm) { next("Run wcs_install_admin to list players and roles."); return; }
-    auto target = selection.lookup(args[1],Clock::now());
+    bool confirm = args.ArgC()==3 && !strcmp(args[2],"CONFIRM");
+    if (args.ArgC()!=2 && !confirm) { next("Run wcs_install_admin to list players."); return; }
+    std::string key=args[1];
     AdminCandidate current;
-    if (!target || !readCandidate(target->slot,current) ||
-        !selection.verify(args[1],args[2],current,confirm,Clock::now())) {
+    bool offline = key.size()==17 && key.find_first_not_of("0123456789")==std::string::npos;
+    if (offline) {
+        if (key<="76561197960265728" || key>"76561202255233023") {
+            next("Invalid individual SteamID64."); return;
+        }
+        current={-1,-1,key,"Manual SteamID64"};
+        if (!confirm) selection.reset({current},Clock::now());
+    } else {
+        auto target = selection.lookup(key,Clock::now());
+        if (!target || target->slot<0 || !readCandidate(target->slot,current)) {
+            selection.reset({},Clock::now());
+            next("Player unavailable or selection expired. Run wcs_install_admin again.");
+            return;
+        }
+    }
+    if (!selection.verify(offline?"1":key,current,confirm,Clock::now())) {
         selection.reset({},Clock::now());
-        next("Invalid or expired selection, changed player or unconfirmed role. Run wcs_install_admin again.");
+        next("Preview required or player changed. Run wcs_install_admin again.");
         return;
     }
-    bool root = !strcmp(args[2],"root");
     if (!confirm) {
-        META_CONPRINTF("[WCS2 Setup] Verify %s | SteamID64 %s | add %s\n",current.name.c_str(),current.steam.c_str(),root?"@css/root":"@wcs/admin");
-        if (root) next("WARNING: Full CounterStrikeSharp access, including WCS2 updates. Existing permissions are preserved.");
-        else next("WCS2 administration only. Existing permissions, including root, are preserved.");
+        META_CONPRINTF("[WCS2 Setup] Verify %s | SteamID64 %s\n",current.name.c_str(),current.steam.c_str());
+        next("WARNING: Adds BOTH @wcs/admin and @css/root (full CounterStrikeSharp access, including WCS2 updates).");
         next("After a verified grant the installer removes itself. Fully restart CS2 afterwards.");
-        META_CONPRINTF("[WCS2 Setup] To confirm: wcs_install_admin %s %s CONFIRM\n",args[1],args[2]);
+        META_CONPRINTF("[WCS2 Setup] To confirm: wcs_install_admin %s CONFIRM\n",key.c_str());
         return;
     }
-    launch(root?"admin-root":"admin",current.steam.c_str());
+    launch("admin-both",current.steam.c_str());
 }
 
 class Installer : public ISmmPlugin {

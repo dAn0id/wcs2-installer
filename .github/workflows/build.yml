@@ -47,15 +47,17 @@ jobs:
           grep -Fq '[WCS2 Setup] SUCCESS! WCS2 is installed and ready.' ready.log
           "$helper" "$root" check "missing" > missing.log || test $? = 10
           if grep -Fq 'SUCCESS!' missing.log; then exit 1; fi
-          if "$helper" "$root" admin-root bad-id; then exit 1; else test $? = 1; fi
+          if "$helper" "$root" admin-both bad-id; then exit 1; else test $? = 1; fi
           test -x "$helper"
           test -f addons/metamod/wcs2_installer.vdf
-          "$helper" "$root" admin 76561198000000000 || test $? = 10
+          "$helper" "$root" admin-both 76561198000000000 || test $? = 10
           test ! -e "$helper"
           test ! -e addons/metamod/wcs2_installer.vdf
           test ! -e addons/wcs2_installer/bin/linuxsteamrt64/wcs2_installer.so
+          grep -q '@css/root' addons/counterstrikesharp/configs/admins.json
+          grep -q '@wcs/admin' addons/counterstrikesharp/configs/admins.json
           unzip -qo "$GITHUB_WORKSPACE/dist/wcs2-installer-linux-x64.zip"
-          "$helper" "$root" admin-root 76561198000000001 || test $? = 10
+          "$helper" "$root" admin-both 76561198000000001 || test $? = 10
           test ! -e "$helper"
           grep -q '@css/root' addons/counterstrikesharp/configs/admins.json
           test -f addons/wcs2_installer/backup-*-admins.json

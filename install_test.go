@@ -88,7 +88,7 @@ func TestAdmin(t *testing.T) {
 	}
 	original := []byte(`{"owner":{"identity":"76561198000000000","flags":["@other/test"],"immunity":32}}`)
 	b, e := grant(original, id)
-	if e != nil || !bytes.Contains(b, []byte("@other/test")) || bytes.Contains(b, []byte("@css/root")) || bytes.Count(b, []byte("@wcs/admin")) != 1 {
+	if e != nil || !bytes.Contains(b, []byte("@other/test")) || bytes.Count(b, []byte("@css/root")) != 1 || bytes.Count(b, []byte("@wcs/admin")) != 1 {
 		t.Fatal(e, string(b))
 	}
 	c, e := grant(b, id)
@@ -186,7 +186,7 @@ func TestRealRelease(t *testing.T) {
 	if e != nil || !bytes.Contains(data, []byte(item)) {
 		t.Fatal(e)
 	}
-	if _, e = run(r, "admin", "76561198000000000", nil); e != nil {
+	if _, e = run(r, "admin-both", "76561198000000000", nil); e != nil {
 		t.Fatal(e)
 	}
 	put(t, r, cfg, "mm_extra_addons \"44\" // keep")

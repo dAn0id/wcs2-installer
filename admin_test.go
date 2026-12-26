@@ -5,25 +5,20 @@ import (
 	"testing"
 )
 
-func TestRootGrant(t *testing.T) {
+func TestBothGrants(t *testing.T) {
 	id := "76561198000000000"
-	if _, err := grantRole(nil, id, "@css/other"); err == nil {
-		t.Fatal("unexpected permission")
-	}
-	b, err := grantRole(nil, id, "@css/root")
-	if err != nil || bytes.Contains(b, []byte("@wcs/admin")) || !bytes.Contains(b, []byte("@css/root")) {
-		t.Fatal(err, string(b))
-	}
-	again, err := grantRole(b, id, "@css/root")
-	if err != nil || !bytes.Equal(again, b) {
-		t.Fatal("duplicate grant")
-	}
-	both, err := grantRole(b, id, "@wcs/admin")
-	if err != nil || !bytes.Contains(both, []byte("@css/root")) || !bytes.Contains(both, []byte("@wcs/admin")) {
-		t.Fatal("lost existing permission")
+	for _, existing := range []string{"@wcs/admin", "@css/root", "@other/test"} {
+		raw := []byte("{\"owner\":{\"identity\":\"" + id + "\",\"flags\":[\"" + existing + "\"],\"immunity\":32}}")
+		b, err := grant(raw, id)
+		if err != nil || bytes.Count(b, []byte("@wcs/admin")) != 1 || bytes.Count(b, []byte("@css/root")) != 1 || !bytes.Contains(b, []byte(existing)) || !bytes.Contains(b, []byte("32")) {
+			t.Fatal(err, string(b))
+		}
+		again, err := grant(b, id)
+		if err != nil || !bytes.Equal(again, b) {
+			t.Fatal("duplicate grant")
+		}
 	}
 }
-
 func TestRetire(t *testing.T) {
 	r := fixture(t)
 	put(t, r, installerVDF, "unknown")
