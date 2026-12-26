@@ -37,5 +37,15 @@ func start() (int, error) {
 	if err = syscall.Flock(int(dir.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
 		return 1, fmt.Errorf("cannot acquire exclusive installation lock. Check other instances and filesystem support")
 	}
-	return run(r, os.Args[2], os.Args[3], download)
+	mode := os.Args[2]
+	code, err := run(r, mode, os.Args[3], download)
+	if err == nil && code == 10 && (mode == "admin" || mode == "admin-root") {
+		if cleanupErr := retire(r); cleanupErr != nil {
+			noticef("Admin saved. Installer cleanup incomplete (%q). Stop CS2 and remove the installer VDF and binaries manually. Preserve backups.\n", cleanupErr)
+		} else {
+			notice("Installer removed from disk. Backups are preserved.")
+		}
+		notice("NEXT: Fully restart CS2 to unload the installer and activate permissions. Join and test !wcsadmin.")
+	}
+	return code, err
 }

@@ -278,7 +278,11 @@ func run(r *os.Root, mode, id string, fetch fetcher) (int, error) {
 	} else if b != nil {
 		return 1, fmt.Errorf("interrupted setup. Stop CS2 and review %s against your backup before clearing it", pending)
 	}
-	if mode == "admin" {
+	if mode == "admin" || mode == "admin-root" {
+		role := "@wcs/admin"
+		if mode == "admin-root" {
+			role = "@css/root"
+		}
 		if ok, err := inspect(r, markers[0][1]); err != nil || !ok {
 			return 1, fmt.Errorf("install CounterStrikeSharp first")
 		}
@@ -289,23 +293,25 @@ func run(r *os.Root, mode, id string, fetch fetcher) (int, error) {
 		if before != nil && len(before) == 0 {
 			return 1, fmt.Errorf("review empty admins.json")
 		}
-		after, err := grant(before, id)
+		after, err := grantRole(before, id, role)
 		if err != nil {
 			return 1, err
 		}
-		if bytes.Equal(before, after) {
-			notice("Already authorized. Join and try !wcsadmin.")
-			return 10, nil
+		if !bytes.Equal(before, after) {
+			p := plan{root: r, config: adminFile, before: before, after: after}
+			if err = p.begin(); err != nil {
+				return 1, err
+			}
+			defer p.cleanup()
+			if err = p.commit(false); err != nil {
+				return 1, err
+			}
 		}
-		p := plan{root: r, config: adminFile, before: before, after: after}
-		if err = p.begin(); err != nil {
-			return 1, err
+		saved, err := read(r, adminFile)
+		if err != nil || !bytes.Equal(saved, after) {
+			return 1, fmt.Errorf("could not verify admins.json after grant. Review before retrying")
 		}
-		defer p.cleanup()
-		if err = p.commit(false); err != nil {
-			return 1, err
-		}
-		notice("Granted @wcs/admin to", id, "only. Restart CS2, join and test !wcsadmin.")
+		notice("Verified", role, "for", id, "in admins.json.")
 		return 10, nil
 	}
 	if mode != "install" && mode != "check" && mode != "repair" {

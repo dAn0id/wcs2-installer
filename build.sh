@@ -16,7 +16,7 @@ python3 -m pip install --target "$deps/python" -q "$deps/ambuild"
 export PYTHONPATH="$deps/python"
 export PATH="$deps/python/bin:$PATH"
 cp -r "$deps/mm/samples/s2_sample_mm" "$deps/project"
-cp native/plugin.cpp "$deps/project/src/"
+cp native/plugin.cpp native/admin.h "$deps/project/src/"
 cp native/plugin-metadata.json "$deps/project/"
 cd "$deps/project"
 mkdir build && cd build

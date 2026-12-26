@@ -2,6 +2,8 @@
 #include <engine2/isource2server.h>
 #include <engine2/ivengineserver2.h>
 #include <icvar.h>
+#include <engine2/gameshareddefs.h>
+#include "admin.h"
 #include <tier0/logging.h>
 #include "version_gen.h"
 #include <cerrno>
@@ -33,6 +35,10 @@ static void launch(const char *mode, const char *identity = "") {
     if (child > 0) { next("Busy. Wait for completion, then run wcs_install_status."); return; }
     std::string root = g_SMAPI->GetBaseDir();
     std::string path = root + "/addons/wcs2_installer/bin/linuxsteamrt64/wcs2-setup";
+    if (access(path.c_str(),F_OK)!=0 && errno==ENOENT) {
+        next("Installer helper absent. If admin setup finished, fully restart CS2. Otherwise check the installer upload.");
+        return;
+    }
     // Send progress directly to the host console even when CS2 suspends GameFrame.
     fflush(stdout);
     posix_spawn_file_actions_t actions;
@@ -145,10 +151,72 @@ CON_COMMAND_F(wcs_install_repair,"Restore missing files only",FCVAR_NONE) {
     if (args.ArgC()!=2 || strcmp(args[1],"CONFIRM")) { next("Back up the server. Run wcs_install_repair CONFIRM to install missing files."); return; }
     launch("repair");
 }
-CON_COMMAND_F(wcs_install_admin,"Add WCS admin permission only",FCVAR_NONE) {
+static AdminSelection selection;
+
+static bool readCandidate(int index, AdminCandidate& out) {
+    auto globals = engine->GetServerGlobals();
+    CPlayerSlot slot(index);
+    if (!globals || !slot.IsValid() || index>=globals->maxClients ||
+        !engine->IsClientFullyAuthenticated(slot)) return false;
+    auto steam = engine->GetClientSteamID(slot);
+    if (!steam || !steam->IsValid() || steam->GetEAccountType()!=k_EAccountTypeIndividual ||
+        steam->GetEUniverse()!=k_EUniversePublic || !steam->GetAccountID()) return false;
+    auto id = steam->ConvertToUint64();
+    if (engine->GetClientXUID(slot)!=id) return false;
+    int user = engine->GetPlayerUserId(slot).Get();
+    if (user==65535 || user<0) return false;
+    const char* raw = engine->GetClientConVarValue(slot,"name");
+    std::string name = raw && *raw ? raw : "(name unavailable)";
+    for (char& c : name) if ((unsigned char)c<32 || c==127) c=' ';
+    out = {index,user,std::to_string(id),name};
+    return true;
+}
+
+CON_COMMAND_F(wcs_install_admin,"List authenticated players or grant a confirmed admin role",FCVAR_NONE) {
     if (context.GetPlayerSlot().Get()!=-1) return;
-    if (args.ArgC()!=3 || strcmp(args[2],"CONFIRM")) { next("Verify the account, then run wcs_install_admin <SteamID64> CONFIRM."); return; }
-    launch("admin",args[1]);
+    if (args.ArgC()==1) {
+        std::vector<AdminCandidate> players;
+        auto globals = engine->GetServerGlobals();
+        for (int i=0; globals && i<globals->maxClients; ++i) {
+            AdminCandidate player;
+            if (!readCandidate(i,player)) continue;
+            players.push_back(player);
+            META_CONPRINTF("[WCS2 Setup] %d. %s | SteamID64 %s\n",(int)players.size(),player.name.c_str(),player.steam.c_str());
+        }
+        selection.reset(players,Clock::now());
+        if (players.empty()) next("No authenticated players. Join the server, then run wcs_install_admin again.");
+        else {
+            next("Choose a player within 2 minutes. Verify their SteamID64 before confirming.");
+            next("wcs_install_admin <number> wcs   - @wcs/admin (WCS2 administration)");
+            next("wcs_install_admin <number> root  - @css/root (full CounterStrikeSharp access, including WCS2)");
+        }
+        next("Offline WCS2 admin: wcs_install_admin <SteamID64> CONFIRM (removes installer after success)");
+        return;
+    }
+    if (args.ArgC()==3 && strlen(args[1])==17 && !strcmp(args[2],"CONFIRM")) {
+        launch("admin",args[1]);
+        return;
+    }
+    bool confirm = args.ArgC()==4 && !strcmp(args[3],"CONFIRM");
+    if (args.ArgC()!=3 && !confirm) { next("Run wcs_install_admin to list players and roles."); return; }
+    auto target = selection.lookup(args[1],Clock::now());
+    AdminCandidate current;
+    if (!target || !readCandidate(target->slot,current) ||
+        !selection.verify(args[1],args[2],current,confirm,Clock::now())) {
+        selection.reset({},Clock::now());
+        next("Invalid or expired selection, changed player or unconfirmed role. Run wcs_install_admin again.");
+        return;
+    }
+    bool root = !strcmp(args[2],"root");
+    if (!confirm) {
+        META_CONPRINTF("[WCS2 Setup] Verify %s | SteamID64 %s | add %s\n",current.name.c_str(),current.steam.c_str(),root?"@css/root":"@wcs/admin");
+        if (root) next("WARNING: Full CounterStrikeSharp access, including WCS2 updates. Existing permissions are preserved.");
+        else next("WCS2 administration only. Existing permissions, including root, are preserved.");
+        next("After a verified grant the installer removes itself. Fully restart CS2 afterwards.");
+        META_CONPRINTF("[WCS2 Setup] To confirm: wcs_install_admin %s %s CONFIRM\n",args[1],args[2]);
+        return;
+    }
+    launch(root?"admin-root":"admin",current.steam.c_str());
 }
 
 class Installer : public ISmmPlugin {

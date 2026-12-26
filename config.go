@@ -97,6 +97,12 @@ func unique(d *json.Decoder) error {
 	return err
 }
 func grant(raw []byte, id string) ([]byte, error) {
+	return grantRole(raw, id, "@wcs/admin")
+}
+func grantRole(raw []byte, id, flagToAdd string) ([]byte, error) {
+	if flagToAdd != "@wcs/admin" && flagToAdd != "@css/root" {
+		return nil, fmt.Errorf("unknown admin role")
+	}
 	n, err := strconv.ParseUint(id, 10, 64)
 	if err != nil || len(id) != 17 || n <= 76561197960265728 || n > 76561202255233023 {
 		return nil, fmt.Errorf("use an individual SteamID64, e.g. from the Steam profile URL")
@@ -141,10 +147,10 @@ func grant(raw []byte, id string) ([]byte, error) {
 		}
 	}
 	for _, flag := range flags {
-		if flag == "@wcs/admin" {
+		if flag == flagToAdd {
 			return raw, nil
 		}
 	}
-	match["flags"], _ = json.Marshal(append(flags, "@wcs/admin"))
+	match["flags"], _ = json.Marshal(append(flags, flagToAdd))
 	return json.MarshalIndent(users, "", "  ")
 }

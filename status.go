@@ -47,8 +47,8 @@ func finishStatus(report string, emit func(...any)) bool {
 	emit("========================================")
 	emit("SUCCESS! WCS2 is installed and ready.")
 	emit("NEXT: Join your server and type !wcs.")
-	emit("Optional: Grant yourself WCS admin access with")
-	emit("wcs_install_admin <SteamID64> CONFIRM")
+	emit("Optional: Run wcs_install_admin to select a connected player.")
+	emit("Choose wcs (@wcs/admin) or root (@css/root). Verify the SteamID64 before confirming.")
 	emit("========================================")
 	return true
 }
