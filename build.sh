@@ -12,9 +12,9 @@ fetch metamod-source mm 551efc551e811a88370d7d77e9199bc8dbfcde2a
 git -C "$deps/mm" submodule update --init --recursive -q
 fetch s2sdk hl2sdk-cs2 c31158d444c947c7ba4f3a14a9cf62fed8fa9d88
 fetch ambuild ambuild 5b0aa725beef33c9cf6a1b00659a010c3d9120d3
-python3 -m venv "$deps/env"
-source "$deps/env/bin/activate"
-pip install -q "$deps/ambuild"
+python3 -m pip install --target "$deps/python" -q "$deps/ambuild"
+export PYTHONPATH="$deps/python"
+export PATH="$deps/python/bin:$PATH"
 cp -r "$deps/mm/samples/s2_sample_mm" "$deps/project"
 cp native/plugin.cpp "$deps/project/src/"
 cp native/plugin-metadata.json "$deps/project/"
@@ -28,9 +28,11 @@ test -s "$bin/wcs2_installer.so"
 test -s "$out/addons/metamod/wcs2_installer.vdf"
 readelf -Ws "$bin/wcs2_installer.so" | grep 'CreateInterface' > /dev/null
 cd "$root"
-CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "$bin/wcs2-setup" .
+cp wcs2-setup "$bin/wcs2-setup"
+readelf -V "$bin/wcs2_installer.so" | grep -oE 'GLIBC_[.0-9]+' | sort -Vu
+strip --strip-unneeded "$bin/wcs2_installer.so"
 mkdir -p dist
 cd "$out"
-zip -qr "$root/dist/wcs2-installer-linux-x64.zip" addons
+python3 -m zipfile -c "$root/dist/wcs2-installer-linux-x64.zip" addons
 cd "$root/dist"
 sha256sum wcs2-installer-linux-x64.zip > SHA256SUMS.txt

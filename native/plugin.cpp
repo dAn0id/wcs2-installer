@@ -6,6 +6,8 @@
 #include <cerrno>
 #include <chrono>
 #include <fcntl.h>
+#include <dirent.h>
+#include <cstdlib>
 #include <spawn.h>
 #include <string>
 #include <sys/wait.h>
@@ -31,12 +33,26 @@ static void launch(const char *mode, const char *identity = "") {
     std::string path = root + "/addons/wcs2_installer/bin/linuxsteamrt64/wcs2-setup";
     int fd[2];
     if (pipe2(fd, O_CLOEXEC) != 0) { next("Cannot open pipe. Check process limits, then run wcs_install_check."); return; }
+    if (fcntl(fd[0],F_SETFL,O_NONBLOCK)<0) {
+        close(fd[0]); close(fd[1]);
+        next("Cannot set pipe mode. Check host permissions and run wcs_install_check.");
+        return;
+    }
     posix_spawn_file_actions_t actions;
     int err = posix_spawn_file_actions_init(&actions);
     if (!err) {
         err = posix_spawn_file_actions_adddup2(&actions,fd[1],STDOUT_FILENO);
         if (!err) err = posix_spawn_file_actions_adddup2(&actions,fd[1],STDERR_FILENO);
-        if (!err) err = posix_spawn_file_actions_addclosefrom_np(&actions,3);
+        // Avoid leaking game sockets to the helper on SteamRT3 (glibc 2.31).
+        DIR *fds = opendir("/proc/self/fd");
+        if (!fds) err=errno;
+        else {
+            while (dirent *entry=readdir(fds)) {
+                int n=atoi(entry->d_name);
+                if (!err && n>2 && n!=dirfd(fds)) err=posix_spawn_file_actions_addclose(&actions,n);
+            }
+            closedir(fds);
+        }
         char *argv[] = {path.data(),root.data(),const_cast<char*>(mode),const_cast<char*>(identity),nullptr};
         char *env[] = {const_cast<char*>("PATH=/usr/bin:/bin"),nullptr};
         if (!err) err = posix_spawn(&child,path.c_str(),&actions,nullptr,argv,env);
@@ -50,7 +66,8 @@ static void launch(const char *mode, const char *identity = "") {
         return;
     }
     output = fd[0];
-    fcntl(output,F_SETFL,O_NONBLOCK);
+
+    checkPending=false;
     partial.clear();
     next("Checking installation. Keep the server running until the next instruction.");
 }
@@ -91,6 +108,7 @@ static void tick() {
     pid_t done=waitpid(child,&status,WNOHANG);
     if (!done || (done<0 && errno==EINTR)) return;
     close(output); output=-1; child=-1;
+    if (done<0 && errno==ECHILD) return;
     if (done<0 || !WIFEXITED(status)) { next("Helper stopped. Review the log and run wcs_install_check before retrying."); return; }
     if (WEXITSTATUS(status)==0) {
         checkPending=true;
