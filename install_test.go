@@ -8,7 +8,35 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/synctest"
+	"time"
 )
+
+func TestCountdown(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		start := time.Now()
+		count := 0
+		countdown(func(args ...any) {
+			if time.Since(start) != time.Duration(count)*time.Second {
+				t.Fatalf("unexpected time for message %d", count)
+			}
+			expected := fmt.Sprintf("WCS2 Installation starts in %d seconds...", 10-count)
+			if count == 9 {
+				expected = "WCS2 Installation starts in 1 second..."
+			}
+			if count == 10 {
+				expected = "Starting WCS2 installation now."
+			}
+			if got := strings.TrimSpace(fmt.Sprintln(args...)); got != expected {
+				t.Fatalf("got %q, want %q", got, expected)
+			}
+			count++
+		})
+		if count != 11 || time.Since(start) != 10*time.Second {
+			t.Fatal("incorrect countdown length")
+		}
+	})
+}
 
 func fixture(t *testing.T) *os.Root {
 	t.Helper()

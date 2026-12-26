@@ -11,7 +11,6 @@ func main() {
 		notice("STOP. Run CS2 as an unprivileged user via Metamod. Check host settings.")
 		os.Exit(1)
 	}
-	notice("Checking installation files ...")
 	code, err := start()
 	if err != nil {
 		noticef("STOP. %q\n[WCS2 Setup] NEXT: correct the reported problem, check permissions and space, then run wcs_install_check. Do not restart into a partial installation.\n", err)

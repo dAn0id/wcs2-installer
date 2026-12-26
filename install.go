@@ -259,6 +259,19 @@ func noticef(format string, args ...any) {
 	fmt.Printf("[WCS2 Setup] "+format, args...)
 }
 
+// Only the helper sleeps. CS2 can keep processing frames and console commands.
+func countdown(emit func(...any)) {
+	for remaining := 10; remaining > 0; remaining-- {
+		unit := "seconds"
+		if remaining == 1 {
+			unit = "second"
+		}
+		emit("WCS2 Installation starts in", remaining, unit+"...")
+		time.Sleep(time.Second)
+	}
+	emit("Starting WCS2 installation now.")
+}
+
 func run(r *os.Root, mode, id string, fetch fetcher) (int, error) {
 	if b, err := read(r, pending); err != nil {
 		return 1, err
@@ -304,6 +317,7 @@ func run(r *os.Root, mode, id string, fetch fetcher) (int, error) {
 	}
 	check := mode == "check" || mode == "install" && done
 	var needed []int
+	var report []string
 	ps := packages()
 	partial := false
 	for i, p := range ps {
@@ -312,13 +326,13 @@ func run(r *os.Root, mode, id string, fetch fetcher) (int, error) {
 			return 1, err
 		}
 		if n == len(markers[i]) {
-			notice("[FOUND]", strings.Split(p.Name, " ")[0], "component files present (version not verified)")
+			report = append(report, fmt.Sprintf("[FOUND] %s component files present (version not verified)", strings.Split(p.Name, " ")[0]))
 			continue
 		}
 		if n > 0 {
 			partial = true
 		}
-		noticef("[MISSING] %s (%d/%d markers found)\n", p.Name, n, len(markers[i]))
+		report = append(report, fmt.Sprintf("[MISSING] %s (%d/%d markers found)", p.Name, n, len(markers[i])))
 		needed = append(needed, i)
 	}
 	before, err := read(r, cfg)
@@ -329,7 +343,15 @@ func run(r *os.Root, mode, id string, fetch fetcher) (int, error) {
 	if err != nil {
 		return 1, err
 	}
-	if len(needed) == 0 && bytes.Equal(before, after) {
+	ready := len(needed) == 0 && bytes.Equal(before, after)
+	// Keep component messages together after noisy server startup logs.
+	if mode == "install" && !done && !partial && !ready {
+		countdown(notice)
+	}
+	for _, line := range report {
+		notice(line)
+	}
+	if ready {
 		notice("Files and Workshop registration present.")
 		if mode == "install" {
 			notice("NEXT: Run wcs_install_status in the server console to check loaded plugins.")
