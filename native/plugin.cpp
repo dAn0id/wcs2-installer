@@ -5,7 +5,7 @@
 #include "version_gen.h"
 #include <cerrno>
 #include <chrono>
-#include <fcntl.h>
+#include <cstdio>
 #include <dirent.h>
 #include <cstdlib>
 #include <spawn.h>
@@ -18,8 +18,8 @@ using Clock = std::chrono::steady_clock;
 static IServerGameDLL *server;
 static IVEngineServer *engine;
 static pid_t child = -1;
-static int output = -1;
-static std::string partial;
+static bool automatic = false;
+static void reap();
 static Clock::time_point pollAt, checkAt;
 static bool first = true, checkPending = false;
 
@@ -28,21 +28,17 @@ static void next(const char *msg) {
 }
 
 static void launch(const char *mode, const char *identity = "") {
+    reap();
     if (child > 0) { next("Busy. Wait for completion, then run wcs_install_status."); return; }
     std::string root = g_SMAPI->GetBaseDir();
     std::string path = root + "/addons/wcs2_installer/bin/linuxsteamrt64/wcs2-setup";
-    int fd[2];
-    if (pipe2(fd, O_CLOEXEC) != 0) { next("Cannot open pipe. Check process limits, then run wcs_install_check."); return; }
-    if (fcntl(fd[0],F_SETFL,O_NONBLOCK)<0) {
-        close(fd[0]); close(fd[1]);
-        next("Cannot set pipe mode. Check host permissions and run wcs_install_check.");
-        return;
-    }
+    // Send progress directly to the host console even when CS2 suspends GameFrame.
+    fflush(stdout);
     posix_spawn_file_actions_t actions;
     int err = posix_spawn_file_actions_init(&actions);
     if (!err) {
-        err = posix_spawn_file_actions_adddup2(&actions,fd[1],STDOUT_FILENO);
-        if (!err) err = posix_spawn_file_actions_adddup2(&actions,fd[1],STDERR_FILENO);
+        err = posix_spawn_file_actions_adddup2(&actions,STDOUT_FILENO,STDOUT_FILENO);
+        if (!err) err = posix_spawn_file_actions_adddup2(&actions,STDOUT_FILENO,STDERR_FILENO);
         // Avoid leaking game sockets to the helper on SteamRT3 (glibc 2.31).
         DIR *fds = opendir("/proc/self/fd");
         if (!fds) err=errno;
@@ -58,18 +54,13 @@ static void launch(const char *mode, const char *identity = "") {
         if (!err) err = posix_spawn(&child,path.c_str(),&actions,nullptr,argv,env);
         posix_spawn_file_actions_destroy(&actions);
     }
-    close(fd[1]);
     if (err) {
         child = -1;
-        close(fd[0]);
         META_CONPRINTF("[WCS2 Setup] Cannot run %s (errno %d). Check upload, chmod 755 and host permissions. Then run wcs_install_check or use SSH setup.\n",path.c_str(),err);
         return;
     }
-    output = fd[0];
-
+    automatic = !strcmp(mode,"install");
     checkPending=false;
-    partial.clear();
-    next("Checking installation. Keep the server running until the next instruction.");
 }
 
 static void runtimeCheck() {
@@ -86,6 +77,22 @@ static void runtimeCheck() {
         next("Check the output for 3861001356 and model readiness. If pending, wait 90s and run wcs_hud_status. If advised, change map. When ready, join and type !wcs. Optional: wcs_install_admin <SteamID64> CONFIRM.");
 }
 
+static void reap() {
+    if (child <= 0) return;
+    int status=0;
+    pid_t done=waitpid(child,&status,WNOHANG);
+    if (!done || (done<0 && errno==EINTR)) return;
+    child=-1;
+    if (done<0 && errno==ECHILD) return;
+    if (done<0 || !WIFEXITED(status)) { next("Helper stopped. Review the log and run wcs_install_check before retrying."); return; }
+    if (WEXITSTATUS(status)!=0 && WEXITSTATUS(status)!=10 && WEXITSTATUS(status)!=1)
+        next("Helper failed. Check host execution permissions and run wcs_install_check.");
+    if (automatic && WEXITSTATUS(status)==0) {
+        checkPending=true;
+        checkAt=Clock::now()+std::chrono::seconds(12);
+    }
+}
+
 static void tick() {
     if (!first && !checkPending && child<=0) return;
     auto now = Clock::now();
@@ -93,40 +100,20 @@ static void tick() {
     pollAt = now + std::chrono::milliseconds(200);
     if (first) { first=false; launch("install"); }
     if (checkPending && now >= checkAt) { checkPending=false; runtimeCheck(); }
-    if (child <= 0) return;
-    char buf[2048];
-    ssize_t n;
-    while ((n=read(output,buf,sizeof(buf)))>0) {
-        partial.append(buf,n);
-        size_t pos;
-        while ((pos=partial.find('\n'))!=std::string::npos) {
-            next(partial.substr(0,pos).c_str());
-            partial.erase(0,pos+1);
-        }
-    }
-    if (n != 0) return;
-    int status=0;
-    pid_t done=waitpid(child,&status,WNOHANG);
-    if (!done || (done<0 && errno==EINTR)) return;
-    close(output); output=-1; child=-1;
-    if (done<0 && errno==ECHILD) {
-        next("Host collected helper status. Follow the previous instruction. To check loaded plugins run meta list, css_plugins list and wcs_hud_status.");
-        return;
-    }
-    if (done<0 || !WIFEXITED(status)) { next("Helper stopped. Review the log and run wcs_install_check before retrying."); return; }
-    if (WEXITSTATUS(status)!=0 && WEXITSTATUS(status)!=10 && WEXITSTATUS(status)!=1)
-        next("Helper failed. Check host execution permissions and run wcs_install_check.");
-    if (WEXITSTATUS(status)==0) {
-        checkPending=true;
-        checkAt=now+std::chrono::seconds(12);
-    }
+    reap();
+}
+
+static void showStatus() {
+    // Engine calls stay on the command thread, independent of simulation frames.
+    runtimeCheck();
+    launch("check");
 }
 
 CON_COMMAND_F(wcs_install_check,"Check installation without changing it",FCVAR_NONE) {
-    if (context.GetPlayerSlot().Get()==-1) launch("check");
+    if (context.GetPlayerSlot().Get()==-1) showStatus();
 }
 CON_COMMAND_F(wcs_install_status,"Show installation status",FCVAR_NONE) {
-    if (context.GetPlayerSlot().Get()==-1) launch("check");
+    if (context.GetPlayerSlot().Get()==-1) showStatus();
 }
 CON_COMMAND_F(wcs_install_repair,"Restore missing files only",FCVAR_NONE) {
     if (context.GetPlayerSlot().Get()!=-1) return;
@@ -161,6 +148,7 @@ public:
         return true;
     }
     bool Unload(char *error,size_t maxlen) override {
+        reap();
         if (child>0) { snprintf(error,maxlen,"Wait for WCS2 setup to finish."); return false; }
         frame.Remove(server);
         return true;

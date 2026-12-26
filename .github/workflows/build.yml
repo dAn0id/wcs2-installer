@@ -29,8 +29,14 @@ jobs:
           helper=addons/wcs2_installer/bin/linuxsteamrt64/wcs2-setup
           test -x "$helper"
           grep -q 'addons/wcs2_installer/bin/linuxsteamrt64/wcs2_installer' addons/metamod/wcs2_installer.vdf
-          "$helper" "$root" install "" || test $? = 10
-          "$helper" "$root" check ""
+          "$helper" "$root" install "" > install.log || test $? = 10
+          cat install.log
+          grep -Fq '[WCS2 Setup] NEXT: Stop and start CS2' install.log
+          "$helper" "$root" install "" > restart.log
+          grep -Fq '[WCS2 Setup] NEXT: Run wcs_install_status' restart.log
+          "$helper" "$root" check "" > check.log
+          grep -Fq '[WCS2 Setup] Files and Workshop registration present.' check.log
+          if grep -Fq 'NEXT:' check.log; then exit 1; fi
           "$helper" "$root" admin 76561198000000000 || test $? = 10
           grep -q '@wcs/admin' addons/counterstrikesharp/configs/admins.json
           grep -q '3861001356' cfg/multiaddonmanager/multiaddonmanager.cfg

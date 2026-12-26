@@ -161,7 +161,7 @@ func (p *plan) commit(mark bool) (err error) {
 			if err = exclusive(root, backup, p.before); err != nil {
 				return err
 			}
-			fmt.Println("Backup:", backup)
+			notice("Backup:", backup)
 		}
 		temp = p.stage + "/updated"
 		if err = exclusive(root, temp, p.after); err != nil {
@@ -200,9 +200,9 @@ func (p *plan) commit(mark bool) (err error) {
 			}
 		}
 		if failed || root.Remove(pending) != nil {
-			fmt.Println("STOP. Incomplete rollback. Stop server and review", pending, "with your backup.")
+			notice("STOP. Incomplete rollback. Stop server and review", pending, "with your backup.")
 		} else {
-			fmt.Println("Rolled back file changes.")
+			notice("Rolled back file changes.")
 		}
 	}()
 	for _, name := range p.files {
@@ -251,6 +251,14 @@ func (p *plan) commit(mark bool) (err error) {
 
 type fetcher func(pkg, *os.File) error
 
+func notice(args ...any) {
+	fmt.Println(append([]any{"[WCS2 Setup]"}, args...)...)
+}
+
+func noticef(format string, args ...any) {
+	fmt.Printf("[WCS2 Setup] "+format, args...)
+}
+
 func run(r *os.Root, mode, id string, fetch fetcher) (int, error) {
 	if b, err := read(r, pending); err != nil {
 		return 1, err
@@ -273,7 +281,7 @@ func run(r *os.Root, mode, id string, fetch fetcher) (int, error) {
 			return 1, err
 		}
 		if bytes.Equal(before, after) {
-			fmt.Println("Already authorized. Join and try !wcsadmin.")
+			notice("Already authorized. Join and try !wcsadmin.")
 			return 10, nil
 		}
 		p := plan{root: r, config: adminFile, before: before, after: after}
@@ -284,7 +292,7 @@ func run(r *os.Root, mode, id string, fetch fetcher) (int, error) {
 		if err = p.commit(false); err != nil {
 			return 1, err
 		}
-		fmt.Println("Granted @wcs/admin to", id, "only. Restart CS2, join and test !wcsadmin.")
+		notice("Granted @wcs/admin to", id, "only. Restart CS2, join and test !wcsadmin.")
 		return 10, nil
 	}
 	if mode != "install" && mode != "check" && mode != "repair" {
@@ -304,13 +312,13 @@ func run(r *os.Root, mode, id string, fetch fetcher) (int, error) {
 			return 1, err
 		}
 		if n == len(markers[i]) {
-			fmt.Println("[FOUND]", strings.Split(p.Name, " ")[0], "component files present (version not verified)")
+			notice("[FOUND]", strings.Split(p.Name, " ")[0], "component files present (version not verified)")
 			continue
 		}
 		if n > 0 {
 			partial = true
 		}
-		fmt.Printf("[MISSING] %s (%d/%d markers found)\n", p.Name, n, len(markers[i]))
+		noticef("[MISSING] %s (%d/%d markers found)\n", p.Name, n, len(markers[i]))
 		needed = append(needed, i)
 	}
 	before, err := read(r, cfg)
@@ -322,16 +330,19 @@ func run(r *os.Root, mode, id string, fetch fetcher) (int, error) {
 		return 1, err
 	}
 	if len(needed) == 0 && bytes.Equal(before, after) {
-		fmt.Println("Files and Workshop registration present. Waiting for runtime check. Use wcs_install_status to repeat.")
+		notice("Files and Workshop registration present.")
+		if mode == "install" {
+			notice("NEXT: Run wcs_install_status in the server console to check loaded plugins.")
+		}
 		return 0, nil
 	}
 	if check || partial && mode != "repair" {
-		fmt.Println("No changes. Check package versions and back up first. Run wcs_install_repair CONFIRM to fill missing files and register Workshop 3861001356.")
+		notice("No changes. Check package versions and back up first. Run wcs_install_repair CONFIRM to fill missing files and register Workshop 3861001356.")
 		return 10, nil
 	}
 	// Never fetch release metadata on routine starts, read-only checks or dependency-only repairs.
 	if len(needed) > 0 && needed[len(needed)-1] == 3 {
-		fmt.Println("Looking up the latest stable WCS2 Linux release ...")
+		notice("Looking up the latest stable WCS2 Linux release ...")
 		ps[3], err = latest()
 		if err != nil {
 			return 1, err
@@ -349,7 +360,7 @@ func run(r *os.Root, mode, id string, fetch fetcher) (int, error) {
 	defer stage.Close()
 	for _, i := range needed {
 		pkg := ps[i]
-		fmt.Println("Downloading", pkg.Name, "... keep CS2 running.")
+		notice("Downloading", pkg.Name, "... keep CS2 running.")
 		file, err := stage.OpenFile("download", os.O_CREATE|os.O_EXCL|os.O_RDWR, 0600)
 		if err != nil {
 			return 1, err
@@ -365,7 +376,7 @@ func run(r *os.Root, mode, id string, fetch fetcher) (int, error) {
 		if err = stage.Remove("download"); err != nil {
 			return 1, err
 		}
-		fmt.Println("[OK] SHA-256 and layout verified for", pkg.Name)
+		notice("[OK] SHA-256 and layout verified for", pkg.Name)
 	}
 	if before == nil {
 		if defaults, err := read(stage, cfg); err != nil {
@@ -383,7 +394,8 @@ func run(r *os.Root, mode, id string, fetch fetcher) (int, error) {
 	if err = p.commit(true); err != nil {
 		return 1, err
 	}
-	fmt.Printf("Installed %d files. Workshop %s configured. NEXT: fully restart the server now. Load a map and wait for runtime checks.\n", len(p.files), item)
+	noticef("Installed %d files. Workshop %s configured.\n", len(p.files), item)
+	notice("NEXT: Stop and start CS2 in your hosting panel or console. A map change is insufficient. Load a map and run wcs_install_status.")
 	return 10, nil
 }
 func (p *plan) begin() error {

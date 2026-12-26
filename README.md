@@ -41,7 +41,7 @@ SearchPaths
 
 1. Stop the server. Extract the WCS2 Installer ZIP **into `game/csgo/`**. Merge the `addons` folder, keeping existing files. Check the three paths below. With FTP, set the helper `wcs2-setup` to executable (755).
 2. Start the server with a map. Watch **[WCS2 Setup]** in the server console. The first run automatically downloads missing packages, verifies SHA-256, checks paths and stages the files. Keep the server running until you see the result. Do not edit configs or run updaters at the same time.
-3. When instructed, **fully restart CS2**. Load a map and wait for the runtime checks. Run `wcs_install_status` if you missed the output. Check `meta list`, `css_plugins list`, `mm_extra_addons` and `wcs_hud_status`. Look for WCS2, Workshop ID `3861001356` and ready model checks if enabled. Allow up to 90 seconds for mounting. Follow the reported map change or restart advice.
+3. When instructed, **fully restart CS2**. Load a map and run `wcs_install_status` in the server console. This checks loaded commands immediately, even on an empty server. The helper reports file checks separately in the host console. Check `meta list`, `css_plugins list`, `mm_extra_addons` and `wcs_hud_status`. Look for WCS2, Workshop ID `3861001356` and ready model checks if enabled. Allow up to 90 seconds for mounting. Follow the reported map change or restart advice.
 4. Join and try `!wcs`. To authorize an admin, verify the account yourself and enter `wcs_install_admin <SteamID64> CONFIRM` in the **server console**, replacing the placeholder with the 17-digit ID. Restart and try `!wcsadmin`. This grants only `@wcs/admin` and preserves other permissions. Keep console access private.
 
 ```text
