@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"regexp"
 	"strings"
 	"time"
@@ -49,7 +50,16 @@ func selectStable(r release) (pkg, error) {
 }
 func latest() (pkg, error) {
 	client := http.Client{Timeout: 20 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	resp, err := client.Get(latestURL)
+	req, err := http.NewRequest(http.MethodGet, latestURL, nil)
+	if err != nil {
+		return pkg{}, err
+	}
+	// GitHub-hosted CI runners share anonymous rate limits. The Metamod
+	// launcher passes only PATH. Never forward CI credentials to downloads.
+	if token := os.Getenv("WCS_CI_RELEASE_TOKEN"); token != "" && os.Getenv("GITHUB_ACTIONS") == "true" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	resp, err := client.Do(req)
 	if err != nil {
 		return pkg{}, fmt.Errorf("check HTTPS access to api.github.com: %w", err)
 	}
