@@ -41,6 +41,11 @@ jobs:
           grep -Fq '[WCS2 Setup] Files and Workshop registration present.' check.log
           if grep -Fq 'WCS2 Installation starts in' restart.log check.log; then exit 1; fi
           if grep -Fq 'NEXT:' check.log; then exit 1; fi
+          report=$'3861001356\n[WCS2] Skills ready=True open=0 clicks=0\n[WCS2] Requests=0 frames=0 failed=False\n[WCS2] Custom player models enabled=True ready=True models=6/6\n[WCS2] Skill HUD ready=True, layout=test'
+          "$helper" "$root" check "$report" > ready.log
+          grep -Fq '[WCS2 Setup] SUCCESS! WCS2 is installed and ready.' ready.log
+          "$helper" "$root" check "missing" > missing.log || test $? = 10
+          if grep -Fq 'SUCCESS!' missing.log; then exit 1; fi
           "$helper" "$root" admin 76561198000000000 || test $? = 10
           grep -q '@wcs/admin' addons/counterstrikesharp/configs/admins.json
           grep -q '3861001356' cfg/multiaddonmanager/multiaddonmanager.cfg

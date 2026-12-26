@@ -2,6 +2,7 @@
 #include <engine2/isource2server.h>
 #include <engine2/ivengineserver2.h>
 #include <icvar.h>
+#include <tier0/logging.h>
 #include "version_gen.h"
 #include <cerrno>
 #include <chrono>
@@ -63,18 +64,48 @@ static void launch(const char *mode, const char *identity = "") {
     checkPending=false;
 }
 
-static void runtimeCheck() {
+// Collect only this synchronous server command's replies, on this thread.
+// Preserve normal console listeners and never retain a previous map's report.
+class HudReport final : public ILoggingListener {
+public:
+    std::string replies;
+    void Log(const LoggingContext_t *, const tchar *msg) override {
+        if (!msg || strncmp(msg, "[WCS2] ", 7) != 0) return;
+        size_t len = strnlen(msg, 1024);
+        if (len >= 1024 || replies.size()+len >= 8192) return;
+        replies.append(msg, len);
+        replies.push_back('\n');
+    }
+};
+
+static void showStatus() {
+    reap();
+    if (child > 0) { next("Busy. Wait for completion, then run wcs_install_status."); return; }
     bool css = g_pCVar->FindConCommand("css_plugins").IsValidRef();
-    bool mam = g_pCVar->FindConVar("mm_extra_addons").IsValidRef();
-    bool wcs = g_pCVar->FindConCommand("wcs_hud_status").IsValidRef();
+    auto addons = g_pCVar->FindConVar("mm_extra_addons");
+    auto hud = g_pCVar->FindConCommand("wcs_hud_status");
+    bool mam = addons.IsValidRef(), wcs = hud.IsValidRef();
     META_CONPRINTF("[WCS2 Setup] Runtime commands: CSS=%s MultiAddonManager=%s WCS2=%s\n",
         css?"found":"missing",mam?"found":"missing",wcs?"found":"missing");
-    if (wcs) engine->ServerCommand("wcs_hud_status\n");
-    if (mam) engine->ServerCommand("mm_extra_addons\n");
-    if (!css || !mam || !wcs)
-        next("Run meta list and css_plugins list. Check startup errors, restart after installation, then run wcs_install_check.");
-    else
-        next("Check the output for 3861001356 and model readiness. If pending, wait 90s and run wcs_hud_status. If advised, change map. When ready, join and type !wcs. Optional: wcs_install_admin <SteamID64> CONFIRM.");
+    if (!css || !mam || !wcs) {
+        launch("check","missing");
+        return;
+    }
+    CUtlString ids = ConVarRefAbstract(addons).GetString();
+    std::string report(ids.String() ? ids.String() : "");
+    if (report.size()>4096 || report.find_first_of("\r\n")!=std::string::npos) report.clear();
+    META_CONPRINTF("[WCS2 Setup] mm_extra_addons = %s\n", report.c_str());
+    CCommand args;
+    args.Tokenize("wcs_hud_status");
+    CCommandContext context(CT_NO_TARGET, CPlayerSlot(-1));
+    HudReport captured;
+    LoggingSystem_PushLoggingState(true, false);
+    LoggingSystem_RegisterLoggingListener(&captured);
+    g_pCVar->DispatchConCommand(hud, context, args);
+    LoggingSystem_UnregisterLoggingListener(&captured);
+    LoggingSystem_PopLoggingState(true);
+    report += "\n" + captured.replies;
+    launch("check",report.c_str());
 }
 
 static void reap() {
@@ -99,14 +130,8 @@ static void tick() {
     if (now < pollAt) return;
     pollAt = now + std::chrono::milliseconds(200);
     if (first) { first=false; launch("install"); }
-    if (checkPending && now >= checkAt) { checkPending=false; runtimeCheck(); }
+    if (checkPending && now >= checkAt) { checkPending=false; showStatus(); }
     reap();
-}
-
-static void showStatus() {
-    // Engine calls stay on the command thread, independent of simulation frames.
-    runtimeCheck();
-    launch("check");
 }
 
 CON_COMMAND_F(wcs_install_check,"Check installation without changing it",FCVAR_NONE) {

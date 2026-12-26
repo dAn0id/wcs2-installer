@@ -355,6 +355,10 @@ func run(r *os.Root, mode, id string, fetch fetcher) (int, error) {
 		notice("Files and Workshop registration present.")
 		if mode == "install" {
 			notice("NEXT: Run wcs_install_status in the server console to check loaded plugins.")
+		} else if mode == "check" && id != "" {
+			if !finishStatus(id, notice) {
+				return 10, nil
+			}
 		}
 		return 0, nil
 	}
