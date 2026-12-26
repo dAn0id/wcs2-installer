@@ -354,7 +354,7 @@ func run(r *os.Root, mode, id string, fetch fetcher) (int, error) {
 		notice(line)
 	}
 	if ready {
-		notice("Files and Workshop registration present.")
+		notice("Files and Workshop registration present. mm_addon_mount_download is set to 1 in the config.")
 		if mode == "install" {
 			notice("NEXT: Run wcs_install_status in the server console to check loaded plugins.")
 		} else if mode == "check" && id != "" {
@@ -365,7 +365,7 @@ func run(r *os.Root, mode, id string, fetch fetcher) (int, error) {
 		return 0, nil
 	}
 	if check || partial && mode != "repair" {
-		notice("No changes. Check package versions and back up first. Run wcs_install_repair CONFIRM to fill missing files and register Workshop 3861001356.")
+		notice("No changes. Check package versions and back up first. Run wcs_install_repair CONFIRM to fill missing files and configure Workshop 3861001356 with mm_addon_mount_download 1.")
 		return 10, nil
 	}
 	// Never fetch release metadata on routine starts, read-only checks or dependency-only repairs.

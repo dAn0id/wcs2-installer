@@ -59,10 +59,25 @@ func put(t *testing.T, r *os.Root, name string, s string) {
 		t.Fatal(err)
 	}
 }
+func TestMountDownload(t *testing.T) {
+	const prefix = "mm_extra_addons 3861001356\r\n"
+	for _, v := range []string{"0", "false", "true", "1"} {
+		input := prefix + "MM_addon_mount_download  \"" + v + "\" // keep\r\n"
+		got, err := workshop([]byte(input))
+		if err != nil || string(got) != prefix+"MM_addon_mount_download  \"1\" // keep\r\n" {
+			t.Fatal(string(got), err)
+		}
+	}
+	for _, v := range []string{"2", "0;quit", "0\nmm_addon_mount_download 1", "\"0"} {
+		if _, err := workshop([]byte(prefix + "mm_addon_mount_download " + v)); err == nil {
+			t.Fatal(v)
+		}
+	}
+}
 func TestWorkshop(t *testing.T) {
 	for _, s := range []string{"", "mm_extra_addons \"12,53\" // test\r\nmm_client_extra_addons \"3861001356,22\"\r\n", "mm_extra_addons \"3861001356,3861001356\""} {
 		a, e := workshop([]byte(s))
-		if e != nil || strings.Count(string(a), item) != 1 {
+		if e != nil || strings.Count(string(a), item) != 1 || !strings.Contains(string(a), "mm_addon_mount_download 1") {
 			t.Fatal(string(a), e)
 		}
 		if strings.Contains(s, "12,53") && !strings.Contains(string(a), "12,53,3861001356\" // test\r\nmm_client_extra_addons \"22\"") {

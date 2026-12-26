@@ -2,5 +2,5 @@
  "name":"wcs2_installer","alias":"wcs2_installer","display_name":"WCS2 Installer",
  "description":"Guided Linux installation for WCS2","author":"dAn0id",
  "url":"https://github.com/dAn0id/wcs2-installer","log_tag":"WCS2-Setup",
- "license":"MIT","version":"1.0.4.{{git-shorthash}}"
+ "license":"MIT","version":"1.0.5.{{git-shorthash}}"
 }

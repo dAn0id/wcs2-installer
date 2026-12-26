@@ -66,6 +66,7 @@ jobs:
           test -f addons/wcs2_installer/backup-*-admins.json
           grep -q '@wcs/admin' addons/counterstrikesharp/configs/admins.json
           grep -q '3861001356' cfg/multiaddonmanager/multiaddonmanager.cfg
+          grep -Eq '^mm_addon_mount_download[[:space:]]+"?1"?([[:space:]]|$)' cfg/multiaddonmanager/multiaddonmanager.cfg
       - uses: actions/upload-artifact@v4
         with:
           name: verified-installer

@@ -19,8 +19,12 @@ func workshop(raw []byte) ([]byte, error) {
 		nl = "\r\n"
 	}
 	lines := strings.Split(strings.ReplaceAll(string(raw), "\r\n", "\n"), "\n")
-	for _, key := range []string{"mm_client_extra_addons", "mm_extra_addons"} {
+	const mount = "mm_addon_mount_download"
+	for _, key := range []string{"mm_client_extra_addons", "mm_extra_addons", mount} {
 		pattern := regexp.MustCompile(`(?i)^([ \t]*` + key + `[ \t]+)("[0-9, \t]*"|[0-9,]+)([ \t]*(?://.*)?)$`)
+		if key == mount {
+			pattern = regexp.MustCompile(`(?i)^([ \t]*mm_addon_mount_download[ \t]+)("(?:[01]|true|false)"|[01]|true|false)([ \t]*(?://.*)?)$`)
+		}
 		seen := false
 		for i, l := range lines {
 			cmd := strings.ToLower(strings.SplitN(l, "//", 2)[0])
@@ -32,6 +36,14 @@ func workshop(raw []byte) ([]byte, error) {
 				return nil, fmt.Errorf("review duplicate or ambiguous %s in %s", key, cfg)
 			}
 			seen = true
+			if key == mount {
+				value := "1"
+				if strings.HasPrefix(m[2], "\"") {
+					value = "\"1\""
+				}
+				lines[i] = m[1] + value + m[3]
+				continue
+			}
 			var ids []string
 			hits := 0
 			for _, s := range strings.Split(strings.Trim(m[2], "\""), ",") {
@@ -57,11 +69,14 @@ func workshop(raw []byte) ([]byte, error) {
 				lines[i] = m[1] + "\"" + strings.Join(ids, ",") + "\"" + m[3]
 			}
 		}
-		if !seen && key == "mm_extra_addons" {
+		if !seen && key != "mm_client_extra_addons" {
 			if lines[len(lines)-1] != "" {
 				lines = append(lines, "")
 			}
 			lines[len(lines)-1] = key + " \"" + item + "\""
+			if key == mount {
+				lines[len(lines)-1] = mount + " 1"
+			}
 			lines = append(lines, "")
 		}
 	}
