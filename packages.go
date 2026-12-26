@@ -35,10 +35,10 @@ var markers = [][]string{
 
 func packages() []pkg {
 	var p []pkg
-	if json.Unmarshal(manifest, &p) != nil || len(p) != len(markers) {
+	if json.Unmarshal(manifest, &p) != nil || len(p) != len(markers)-1 {
 		panic("invalid built-in manifest")
 	}
-	return p
+	return append(p, pkg{Name: "WCS2", Prefix: css + "plugins/"})
 }
 func download(p pkg, dest *os.File) error {
 	client := http.Client{Timeout: 4 * time.Minute, CheckRedirect: func(req *http.Request, via []*http.Request) error {

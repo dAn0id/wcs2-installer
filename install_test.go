@@ -80,6 +80,9 @@ func TestUnsafePathsAndHash(t *testing.T) {
 		}
 	}
 	r := fixture(t)
+	for _, marker := range markers[3] {
+		put(t, r, marker, "existing WCS2")
+	}
 	_, err := run(r, "install", "", func(p pkg, f *os.File) error { _, e := f.WriteString("truncated"); return e })
 	if err == nil || !strings.Contains(err.Error(), "SHA-256") {
 		t.Fatal(err)
@@ -129,7 +132,7 @@ func TestRealRelease(t *testing.T) {
 	if dir := os.Getenv("WCS_FIXTURE"); dir != "" {
 		get = func(p pkg, f *os.File) error {
 			for i, pin := range packages() {
-				if pin == p {
+				if pin == p || i == 3 && p.Prefix == pin.Prefix {
 					src, e := os.Open(filepath.Join(dir, fmt.Sprint(i)))
 					if e != nil {
 						return e

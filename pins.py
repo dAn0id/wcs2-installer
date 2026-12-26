@@ -21,10 +21,10 @@ for stmt in ast.parse(Path(sys.argv[1]).read_text(encoding="utf-8")).body:
         name = stmt.targets[0].id
         if name in ("CSS", "GH", "PACKAGES"):
             constants[name] = value(stmt.value)
-packages = list(constants["PACKAGES"].items())[1:]
+packages = list(constants["PACKAGES"].items())[1:4]
 result = []
 for key, (name, (url, digest, prefix)) in zip(
-    ["CounterStrikeSharp ", "CS2MenuManager ", "MultiAddonManager ", "WCS2 "], packages, strict=True
+    ["CounterStrikeSharp ", "CS2MenuManager ", "MultiAddonManager "], packages, strict=True
 ):
     if not name.startswith(key) or not url.startswith("https://github.com/") or len(bytes.fromhex(digest)) != 32:
         raise ValueError(name)

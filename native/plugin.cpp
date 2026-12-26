@@ -87,6 +87,7 @@ static void runtimeCheck() {
 }
 
 static void tick() {
+    if (!first && !checkPending && child<=0) return;
     auto now = Clock::now();
     if (now < pollAt) return;
     pollAt = now + std::chrono::milliseconds(200);
@@ -108,8 +109,13 @@ static void tick() {
     pid_t done=waitpid(child,&status,WNOHANG);
     if (!done || (done<0 && errno==EINTR)) return;
     close(output); output=-1; child=-1;
-    if (done<0 && errno==ECHILD) return;
+    if (done<0 && errno==ECHILD) {
+        next("Host collected helper status. Follow the previous instruction. To check loaded plugins run meta list, css_plugins list and wcs_hud_status.");
+        return;
+    }
     if (done<0 || !WIFEXITED(status)) { next("Helper stopped. Review the log and run wcs_install_check before retrying."); return; }
+    if (WEXITSTATUS(status)!=0 && WEXITSTATUS(status)!=10 && WEXITSTATUS(status)!=1)
+        next("Helper failed. Check host execution permissions and run wcs_install_check.");
     if (WEXITSTATUS(status)==0) {
         checkPending=true;
         checkAt=now+std::chrono::seconds(12);

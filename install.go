@@ -304,7 +304,7 @@ func run(r *os.Root, mode, id string, fetch fetcher) (int, error) {
 			return 1, err
 		}
 		if n == len(markers[i]) {
-			fmt.Println("[FOUND]", p.Name, "component files present (version not verified)")
+			fmt.Println("[FOUND]", strings.Split(p.Name, " ")[0], "component files present (version not verified)")
 			continue
 		}
 		if n > 0 {
@@ -328,6 +328,14 @@ func run(r *os.Root, mode, id string, fetch fetcher) (int, error) {
 	if check || partial && mode != "repair" {
 		fmt.Println("No changes. Check package versions and back up first. Run wcs_install_repair CONFIRM to fill missing files and register Workshop 3861001356.")
 		return 10, nil
+	}
+	// Never fetch release metadata on routine starts, read-only checks or dependency-only repairs.
+	if len(needed) > 0 && needed[len(needed)-1] == 3 {
+		fmt.Println("Looking up the latest stable WCS2 Linux release ...")
+		ps[3], err = latest()
+		if err != nil {
+			return 1, err
+		}
 	}
 	p := plan{root: r, config: cfg, before: before, after: after}
 	if err = p.begin(); err != nil {
