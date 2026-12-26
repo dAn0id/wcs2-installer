@@ -20,7 +20,10 @@ cp native/plugin.cpp "$deps/project/src/"
 cp native/plugin-metadata.json "$deps/project/"
 cd "$deps/project"
 mkdir build && cd build
-CC=clang CXX=clang++ python3 ../configure.py -s cs2 --targets=x86_64 --enable-optimize --mms_path="$deps/mm" --hl2sdk-root="$deps" --hl2sdk-manifests="$deps/mm/hl2sdk-manifests"
+export CC=$(command -v clang-22 || command -v clang || echo /usr/lib/llvm-22/bin/clang)
+export CXX=$(command -v clang++-22 || command -v clang++ || echo /usr/lib/llvm-22/bin/clang++)
+"$CC" --version
+python3 ../configure.py -s cs2 --targets=x86_64 --enable-optimize --mms_path="$deps/mm" --hl2sdk-root="$deps" --hl2sdk-manifests="$deps/mm/hl2sdk-manifests"
 ambuild -j 2
 out="$PWD/package/cs2"
 bin="$out/addons/wcs2_installer/bin/linuxsteamrt64"
