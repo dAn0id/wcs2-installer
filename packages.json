@@ -1,0 +1,26 @@
+[
+  {
+    "name": "CounterStrikeSharp 1.0.381 with .NET 10",
+    "url": "https://github.com/roflmuffin/CounterStrikeSharp/releases/download/v1.0.381/counterstrikesharp-with-runtime-linux-1.0.381.zip",
+    "sha": "3de07c58ebc152dc4121e45c6cd58622566df2146ae6ccf134f6b44aa339782a",
+    "prefix": ""
+  },
+  {
+    "name": "CS2MenuManager 1.0.43 (shared library)",
+    "url": "https://github.com/schwarper/CS2MenuManager/releases/download/v1.0.43/CS2MenuManager-v43.zip",
+    "sha": "4298588c37955704a206fe185cfddf1d422075e33be3aca7627cce92391ad013",
+    "prefix": "addons/counterstrikesharp/"
+  },
+  {
+    "name": "MultiAddonManager 1.7.5 (SteamRT3)",
+    "url": "https://github.com/Source2ZE/MultiAddonManager/releases/download/v1.7.5/MultiAddonManager-v1.7.5-steamrt3.tar.gz",
+    "sha": "e6e6ff6470153b4579f7d668871c3562184ef325d9934bdfb6566c34cae274b3",
+    "prefix": ""
+  },
+  {
+    "name": "WCS2 3.6.3",
+    "url": "https://github.com/dAn0id/wcs2/releases/download/v3.6.3/WCS2-v3.6.3-linux-x64.zip",
+    "sha": "90b2b5d09e0814cdd236acc8a32c6d671f6aadc2a54b1f7df69e46ec91a45b9c",
+    "prefix": "addons/counterstrikesharp/plugins/"
+  }
+]

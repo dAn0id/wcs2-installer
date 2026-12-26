@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root=$PWD
+deps=$(mktemp -d)
+trap 'rm -rf -- "$deps"' EXIT
+fetch() {
+  git init -q "$deps/$2"
+  git -C "$deps/$2" fetch -q --depth=1 "https://github.com/alliedmodders/$1.git" "$3"
+  git -C "$deps/$2" checkout -q FETCH_HEAD
+}
+fetch metamod-source mm 551efc551e811a88370d7d77e9199bc8dbfcde2a
+git -C "$deps/mm" submodule update --init --recursive -q
+fetch s2sdk hl2sdk-cs2 c31158d444c947c7ba4f3a14a9cf62fed8fa9d88
+fetch ambuild ambuild 5b0aa725beef33c9cf6a1b00659a010c3d9120d3
+python3 -m venv "$deps/env"
+source "$deps/env/bin/activate"
+pip install -q "$deps/ambuild"
+cp -r "$deps/mm/samples/s2_sample_mm" "$deps/project"
+cp native/plugin.cpp "$deps/project/src/"
+cp native/plugin-metadata.json "$deps/project/"
+cd "$deps/project"
+mkdir build && cd build
+CC=clang CXX=clang++ python3 ../configure.py -s cs2 --targets=x86_64 --enable-optimize --mms_path="$deps/mm" --hl2sdk-root="$deps" --hl2sdk-manifests="$deps/mm/hl2sdk-manifests"
+ambuild -j 2
+out="$PWD/package/cs2"
+bin="$out/addons/wcs2_installer/bin/linuxsteamrt64"
+test -s "$bin/wcs2_installer.so"
+test -s "$out/addons/metamod/wcs2_installer.vdf"
+readelf -Ws "$bin/wcs2_installer.so" | grep 'CreateInterface' > /dev/null
+cd "$root"
+CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "$bin/wcs2-setup" .
+mkdir -p dist
+cd "$out"
+zip -qr "$root/dist/wcs2-installer-linux-x64.zip" addons
+cd "$root/dist"
+sha256sum wcs2-installer-linux-x64.zip > SHA256SUMS.txt
